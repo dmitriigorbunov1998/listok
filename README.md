@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Listok
 
-## Getting Started
+Менеджер задач для небольших команд. Список задач остаётся на экране, пока пользователь читает описание, меняет исполнителя или передаёт задачу на следующий этап.
 
-First, run the development server:
+**Next.js · React · TypeScript · Ant Design · Supabase**
 
-```bash
+![Задача на ревью и меню переходов в работу или на тестирование](docs/screenshots/task.png)
+
+*Снимки сделаны в локальной сборке с вымышленными проектами, задачами и участниками.*
+
+## Как устроена смена статуса
+
+После ревью задачу можно вернуть в работу или отправить на тестирование. [Карточка задачи](src/components/TasksScreen/TaskCardsWrapper/TaskPage/TaskPage.tsx) строит меню по [таблице переходов](src/utils/taskStatusTransitions.ts). В ней же определены варианты для остальных этапов.
+
+| Текущий этап | Доступные переходы |
+| --- | --- |
+| Создано | В работе, Отклонено |
+| В работе | Создано, Ревью |
+| Ревью | В работе, Тестирование |
+| Тестирование | В работе, Готово |
+| Готово | Закрыта |
+| Отклонено | Создано |
+| Закрыта | Нет переходов |
+
+При выборе действия [хук обновления](src/hooks/useEditTask.ts) отправляет идентификатор и новый статус в `PUT /api/editTask`. После успешного ответа карточка запрашивает актуальный список.
+
+[Обработчик Next.js](src/app/api/editTask/route.ts) проверяет наличие идентификатора и записывает изменения в Supabase. Правила переходов действуют в интерфейсе. Отдельной проверки допустимости перехода в обработчике пока нет.
+
+## Редактирование
+
+[Общая форма](src/components/TasksScreen/TaskCardsWrapper/TaskModalWindow/TaskModalWindow.tsx) используется для создания и редактирования. При открытии существующей задачи она получает название, проект, описание и исполнителя. [Страница задачи](src/app/task/%5BtaskId%5D/page.tsx) позволяет открыть её по адресу вида `/task/LIB-128`.
+
+![Форма редактирования задачи с выбранным проектом и исполнителем](docs/screenshots/edit.png)
+
+## Локальный запуск
+
+Нужны Node.js, npm и тестовый проект Supabase с таблицами `projects`, `tasks` и `users`. В репозитории нет миграций для развёртывания базы с нуля.
+
+Задайте `SUPABASE_URL` и `SUPABASE_API` в локальном файле `.env.local`. Их читает [серверный клиент Supabase](src/app/lib/supabase.ts). Не добавляйте файл с ключами в Git.
+
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Проверки
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```sh
+npx tsc --noEmit
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Для сборки нужен доступ к Google Fonts. Команда `npm run lint` объявлена в [package.json](package.json), но ESLint отсутствует в зависимостях. Успешная сборка не подтверждает прохождение линтера.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Для ручной проверки откройте тестовую задачу на ревью, выберите «Тестирование» и перезагрузите страницу. Сверьте новый статус в списке и в открытой карточке.
